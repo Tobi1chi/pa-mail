@@ -1,0 +1,30 @@
+{
+  "name": "pa-mail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "后台邮件客户端",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.9.0"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/cli",
+    "packages/dsh"
+  ],
+  "scripts": {
+    "test": "node --test packages/*/test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "3.19.0",
+    "@types/html-to-text": "9.0.4",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}

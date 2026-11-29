@@ -1,0 +1,20 @@
+{
+  "name": "@pa-mail/dsh",
+  "version": "0.1.0",
+  "description": "pa-mail tools and event publishing for DeepSeek Harness.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0" },
+  "main": "./src/plugin.ts",
+  "exports": { ".": "./src/plugin.ts" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "dependencies": {
+    "@pa-mail/core": "0.1.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+  }
+}

@@ -1,0 +1,5 @@
+- insert:
+    - id: pa-mail
+      name: './src/plugin.ts'
+      config:
+        dataDir: !!js process.env.PA_MAIL_DIR
