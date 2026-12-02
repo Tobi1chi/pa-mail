@@ -231,7 +231,18 @@ class Service implements MailService {
   }
 
   search(q: SearchQuery) { return this.data().search(q); }
-  read(q: ReadQuery) { return this.data().read(q); }
+  read(q: ReadQuery) {
+    const result = this.data().read(q);
+    const account = this.config.accounts.find(a => a.id === result.account);
+    if (account?.provider === "gmail") {
+      for (const message of result.messages) {
+        if (message.messageId) message.webUrl = "https://mail.google.com/mail/u/" +
+          encodeURIComponent(account.address) + "/#search/" +
+          encodeURIComponent("rfc822msgid:" + message.messageId.replace(/^<|>$/g, ""));
+      }
+    }
+    return result;
+  }
 
   async fetchAttachment(mailId: string, index: number) {
     await this.start();

@@ -30,10 +30,12 @@ export function registerSend(ctx: Context, access: MailAccess): () => void {
     if (exec.signal.aborted) return { kind: "cancel" };
     const mail = access();
     if (typeof mail === "string") return { kind: "deny", reason: mail };
-    if (!exec.agent || !ctx.get("approval")) return { kind: "deny", reason: "当前会话没有可用的审批渠道，请在支持审批的会话里确认发送。" };
+    const gateway = ctx.get("paImGateway" as never) as { requiresApproval?(action: "externalMail"): boolean } | undefined;
+    const args = exec.arguments as { draft_id: string; revision?: number; resend_unknown?: boolean };
+    const ask = args.resend_unknown || gateway?.requiresApproval?.("externalMail") !== false;
+    if (!exec.agent || (ask && !ctx.get("approval"))) return { kind: "deny", reason: "当前会话没有可用的审批渠道，请在支持审批的会话里确认发送。" };
     const key = callKey(exec);
     if (seen.has(key)) return { kind: "deny", reason: "这个发送调用编号已经使用过，请发起新的确认。" };
-    const args = exec.arguments as { draft_id: string; revision?: number; resend_unknown?: boolean };
     let preview: SendPreview;
     try { preview = await mail.prepareSend(args.draft_id, { revision: args.revision, resendUnknown: args.resend_unknown }); }
     catch (error) {
@@ -44,7 +46,7 @@ export function registerSend(ctx: Context, access: MailAccess): () => void {
       const update = preview.reason === "changed" && preview.draft ? "\n" + await changedDraft(ctx, exec, preview.draft) : "";
       return { kind: "deny", reason: preview.message + update };
     }
-    if (!ctx.get("approval")) return { kind: "deny", reason: "审批渠道已断开，请重新发起确认。" };
+    if (ask && !ctx.get("approval")) return { kind: "deny", reason: "审批渠道已断开，请重新发起确认。" };
     if (seen.has(key)) return { kind: "deny", reason: "这个发送调用编号已经使用过，请发起新的确认。" };
     const { draft, warning } = preview;
     const zh = `是否发送草稿 ${draft.draftId} 第 ${draft.revision} 版？\n${draftDetails(draft)}${warning ? "\n\n" + warning : ""}`;
@@ -56,7 +58,7 @@ export function registerSend(ctx: Context, access: MailAccess): () => void {
     seen.add(key);
     if (seen.size > 2048) seen.delete(seen.values().next().value!);
     exec.signal.addEventListener("abort", abort, { once: true });
-    return { kind: "ask", reason: zh, displayReason: { zh, en } };
+    return ask ? { kind: "ask", reason: zh, displayReason: { zh, en } } : downstream;
   });
   ctx.on("tools/post-execute", (exec, result, next) => {
     if (exec.name === "mail_send" && pending.get(callKey(exec))?.exec === exec &&

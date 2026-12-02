@@ -89,6 +89,7 @@ export interface OwnerNote { verified: boolean; how: string; text: string }
 export interface MailView {
   id: string;
   messageId?: string;
+  webUrl?: string;
   account: string;
   folder: "inbox" | "sent";
   from: Addr;

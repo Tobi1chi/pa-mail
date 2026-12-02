@@ -86,6 +86,8 @@ DSH 工具依次用 `mail_search` 找邮件、`mail_read` 读信或取附件、`
 
 装有 `paAgentmsg` 时，插件会补投本地待发事件。装有 `paPolicy` 时，进入模型的外部邮件内容会先经过检查。两个服务都支持热插拔。只有单独标出的「主人写的（已验证）」可以作为主人的交代。
 
+`paMailSource.read({ id })` 支持卡片引用的 `mail:编号` 和 `thread:编号`，返回主题、发件人和正文。Gmail 邮件有 Message-ID 时还会返回 `webUrl`。装有通道网关时，网页的 `approval.rules.externalMail` 控制普通 `mail_send` 是否请求审批，投递结果不明时的重发仍会确认。
+
 能运行 shell 的 agent 如果具有同账号的文件读取权限，就能读到 `secrets.json`。能开伪终端的程序也可以模拟输入。请让 DSH 的 bash 沙箱禁止访问整个邮件数据目录，包括通过 `PA_MAIL_DIR` 或 `--data-dir` 指定的路径。
 
 ## 已知不足
