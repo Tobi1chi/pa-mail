@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
@@ -238,6 +240,56 @@ test("paAgentmsg 先装后装都能补投，卸载后停止投递，重装继续
   await f.detach();
   assert.equal(f.tools.get("mail_search"), undefined);
   assert.equal(f.client.status()[0].state, "stopped");
+});
+
+test("感知网关在场时新信只交给连接器，网关卸载后恢复直投", async t => {
+  const direct: ExternalEvent[] = [];
+  const sensed: ExternalEvent[] = [];
+  const dir = mkdtempDisposableSync(join(tmpdir(), "pa-mail-sense-"));
+  const ctx = new Context();
+  ctx.provide("systemPrompt", { tools() {} });
+  new ToolsService(ctx);
+  ctx.provide("paAgentmsg", { async publish(event: ExternalEvent) {
+    direct.push(event);
+    return { accepted: true, duplicate: false };
+  } });
+  const uninstallSense = ctx.provide("paSense", {});
+  const fiber = ctx.plugin(plugin, { dataDir: dir.path, timing });
+  await until(() => !!ctx.paMailSource);
+  const db = new DatabaseSync(join(dir.path, "mail.sqlite"));
+  t.after(async () => { db.close(); await fiber.dispose(); dir.remove(); });
+  const pending = () => Number(db.prepare("SELECT count(*) AS n FROM outbox").get()!.n);
+  function enqueue(id: string) {
+    const event: ExternalEvent = {
+      id, kind: "mail.new", source: "pa-mail", summary: "测试邮件",
+      occurredAt: new Date().toISOString(), refs: ["mail:1"], asked: false, trust: "external",
+    };
+    db.prepare("INSERT INTO outbox(id, account, created, event) VALUES(?, ?, ?, ?)")
+      .run(id, "main", Date.now() - 1, JSON.stringify(event));
+  }
+
+  enqueue("pa-mail:main:sensed@test");
+  assert.equal(pending(), 1);
+  assert.equal(direct.length, 0);
+
+  const stop = ctx.paMailSource.subscribeNew(async event => { sensed.push(event); });
+  await until(() => sensed.length === 1 && pending() === 0);
+  assert.equal(sensed[0].id, "pa-mail:main:sensed@test");
+  assert.equal(direct.length, 0);
+
+  stop();
+  uninstallSense();
+  enqueue("pa-mail:main:standalone@test");
+  await until(() => direct.length === 1);
+  assert.equal(direct[0].id, "pa-mail:main:standalone@test");
+  assert.equal(sensed.length, 1);
+
+  const disabled = ctx.provide("paSense", { routesMail: false });
+  enqueue("pa-mail:main:disabled@test");
+  await until(() => direct.length === 2 && pending() === 0);
+  assert.equal(direct[1].id, "pa-mail:main:disabled@test");
+  disabled();
+  assert.equal(sensed.length, 1);
 });
 
 test("主题、姓名、正文、附件名、命中摘录和草稿引用均经 inspect，主人文字另列", async t => {
